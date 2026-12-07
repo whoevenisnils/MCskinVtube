@@ -1,1496 +1,838 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Minecraft 3D VTuber Studio — GitHub Pages & OBS Edition</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Inter & JetBrains Mono Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-    <!-- Three.js r128 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCskinVtube – 3D Minecraft VTuber</title>
+  <style>
+    :root {
+      --bg-base: #1e1f22;
+      --bg-panel: #2b2d31;
+      --bg-card: #313338;
+      --bg-input: #1e1f22;
+      --text-main: #f2f3f5;
+      --text-muted: #b5bac1;
+      --accent: #5865f2;
+      --accent-hover: #4752c4;
+      --success: #23a55a;
+      --danger: #da373c;
+      --border: #3f4147;
+    }
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        onyx: {
-                            base: '#1e1f22',
-                            sidebar: '#2b2d31',
-                            card: '#313338',
-                            hover: '#383a40',
-                            border: '#3f4147'
-                        },
-                        blurple: {
-                            DEFAULT: '#5865f2',
-                            hover: '#4752c4',
-                            active: '#3c45a5'
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace']
-                    }
-                }
-            }
-        }
-    </script>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+    }
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: transparent !important;
-        }
-        /* Studio Hintergrund (wird im OBS-Modus vollständig transparent) */
-        #studio-backdrop {
-            position: fixed;
-            inset: 0;
-            background: radial-gradient(circle at 42% 48%, #2b2d31 0%, #1e1f22 100%);
-            z-index: -2;
-            transition: opacity 0.25s ease;
-        }
-        #studio-grid {
-            position: fixed;
-            inset: 0;
-            background-image:
-                linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-            background-size: 36px 36px;
-            z-index: -1;
-            pointer-events: none;
-            transition: opacity 0.25s ease;
-        }
-        /* Custom Range Slider im Discord-Look */
-        input[type="range"] {
-            -webkit-appearance: none;
-            background: #1e1f22;
-            height: 6px;
-            border-radius: 999px;
-            outline: none;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 15px;
-            height: 15px;
-            border-radius: 50%;
-            background: #5865f2;
-            cursor: pointer;
-            border: 2px solid #ffffff;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
-            transition: transform 0.12s ease, background-color 0.12s ease;
-        }
-        input[type="range"]::-webkit-slider-thumb:hover {
-            transform: scale(1.15);
-            background: #6d78f7;
-        }
-        /* Dezente Scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #1e1f22;
-            border-radius: 999px;
-        }
-        /* Drag & Drop Highlight */
-        .drop-active {
-            border-color: #5865f2 !important;
-            background-color: rgba(88, 101, 242, 0.15) !important;
-        }
-    </style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-base);
+      color: var(--text-main);
+    }
+
+    body.obs-transparent {
+      background-color: transparent !important;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Webcam Preview */
+    #cam-preview-wrap {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      width: 220px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      z-index: 10;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #cam-preview-wrap.hidden-ui {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+    }
+
+    #webcam {
+      width: 100%;
+      height: auto;
+      display: block;
+      transform: scaleX(-1);
+      background: #111;
+    }
+
+    #cam-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(30, 31, 34, 0.85);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .dot.active {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    /* Sidebar UI */
+    #sidebar {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 330px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: rgba(43, 45, 49, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      z-index: 20;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #sidebar.hidden-ui {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(20px);
+    }
+
+    #sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+    #sidebar::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(88, 101, 242, 0.2);
+      color: #99a3ff;
+      font-weight: 600;
+    }
+
+    .section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .row:last-child {
+      margin-bottom: 0;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.05s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.secondary {
+      background: #3b3d44;
+      color: var(--text-main);
+    }
+
+    button.secondary:hover {
+      background: #474a52;
+    }
+
+    button.success {
+      background: var(--success);
+    }
+
+    button.danger {
+      background: var(--danger);
+    }
+
+    button.full {
+      width: 100%;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 4px 0;
+    }
+
+    .slider-row {
+      margin-top: 6px;
+    }
+
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    .hint-bar {
+      position: fixed;
+      bottom: 12px;
+      right: 16px;
+      background: rgba(30, 31, 34, 0.85);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      z-index: 15;
+      transition: opacity 0.25s ease;
+    }
+
+    .hint-bar.hidden-ui {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
 </head>
-<body class="text-zinc-100 select-none antialiased">
+<body>
+  <canvas id="viewport"></canvas>
 
-    <!-- Hintergrund-Ebenen (werden im OBS-Modus ausgeblendet) -->
-    <div id="studio-backdrop"></div>
-    <div id="studio-grid"></div>
+  <div id="cam-preview-wrap">
+    <div id="cam-badge"><span class="dot" id="track-dot"></span><span id="track-label">Tracking aus</span></div>
+    <video id="webcam" autoplay playsinline muted></video>
+  </div>
 
-    <!-- Vollbild Three.js WebGL Stage -->
-    <div id="canvas-container" class="fixed inset-0 w-full h-full z-0 cursor-grab active:cursor-grabbing"></div>
-
-    <!-- Unauffälliger Hinweis-Badge im OBS-Modus (nur bei Mausbewegung kurz sichtbar) -->
-    <div id="obs-hint-pill" class="fixed top-4 left-4 z-50 hidden pointer-events-none opacity-0 transition-opacity duration-300">
-        <div class="bg-onyx-base/90 border border-onyx-border text-zinc-300 text-xs px-3 py-1.5 rounded-xl shadow-lg backdrop-blur-md">
-            OBS Transparent-Modus aktiv · Doppelklick oder <kbd class="px-1.5 py-0.5 bg-onyx-card rounded text-zinc-100 font-mono">H</kbd> für Menü
-        </div>
+  <aside id="sidebar">
+    <div class="header">
+      <h1>MCskinVtube</h1>
+      <span class="pill">OBS Ready</span>
     </div>
 
-    <!-- Haupt-UI Layer (Discord-Onyx Look) -->
-    <div id="ui-layer" class="fixed inset-0 pointer-events-none z-10 flex flex-col md:flex-row justify-between p-3 sm:p-4 gap-4">
-
-        <!-- Linke Top-Leiste: Status-Badges & Toast-Meldungen -->
-        <div class="flex flex-col gap-2.5 pointer-events-auto max-w-sm">
-            <!-- Status-Leiste -->
-            <div class="bg-onyx-sidebar/95 backdrop-blur-md border border-onyx-border rounded-2xl px-3.5 py-2.5 shadow-2xl flex flex-wrap items-center gap-2">
-                <div class="flex items-center gap-2 pr-2 border-r border-onyx-border">
-                    <div class="w-7 h-7 rounded-lg bg-blurple flex items-center justify-center font-bold text-xs text-white shadow">
-                        MC
-                    </div>
-                    <span class="font-semibold text-xs tracking-tight text-white">VTuber Studio</span>
-                </div>
-
-                <!-- Kamera Status Badge -->
-                <div class="flex items-center gap-1.5 bg-onyx-base px-2.5 py-1 rounded-lg text-[11px] font-medium">
-                    <span id="badge-cam-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
-                    <span id="badge-cam-text" class="text-zinc-300">Cam: Aus</span>
-                </div>
-
-                <!-- Tracking Status Badge -->
-                <div class="flex items-center gap-1.5 bg-onyx-base px-2.5 py-1 rounded-lg text-[11px] font-medium">
-                    <span id="badge-track-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                    <span id="badge-track-text" class="text-zinc-300">Maus-Preview</span>
-                </div>
-
-                <!-- FPS Badge -->
-                <div class="bg-onyx-base px-2 py-1 rounded-lg text-[11px] font-mono text-zinc-400">
-                    <span id="badge-fps">60</span> FPS
-                </div>
-            </div>
-
-            <!-- Benachrichtigungs-Banner (ersetzt alert()) -->
-            <div id="toast-box" class="hidden bg-onyx-sidebar/95 border border-blurple/60 text-zinc-100 text-xs rounded-xl px-3.5 py-2.5 shadow-xl backdrop-blur-md">
-                <span id="toast-text"></span>
-            </div>
-        </div>
-
-        <!-- Rechte Seitenleiste: Control-Panel -->
-        <aside id="control-panel" class="pointer-events-auto w-full md:w-[340px] bg-onyx-sidebar/95 backdrop-blur-md border border-onyx-border rounded-2xl p-4 shadow-2xl flex flex-col gap-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
-
-            <!-- 1. Webcam Tracking & Vorschau -->
-            <section class="bg-onyx-card rounded-xl p-3 border border-onyx-border/60 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">1. Webcam & MediaPipe</span>
-                    <label class="flex items-center gap-1.5 cursor-pointer text-[11px] text-zinc-300">
-                        <input type="checkbox" id="skeleton-toggle" checked class="accent-blurple rounded cursor-pointer">
-                        <span>Skeleton</span>
-                    </label>
-                </div>
-
-                <!-- Webcam Vorschaufenster mit Skeleton-Overlay -->
-                <div class="relative w-full aspect-video bg-onyx-base rounded-lg overflow-hidden border border-onyx-border flex items-center justify-center">
-                    <video id="webcam-video" class="hidden" playsinline autoplay muted></video>
-                    <canvas id="preview-canvas" class="w-full h-full object-cover transform -scale-x-100"></canvas>
-                    <div id="webcam-offline-overlay" class="absolute inset-0 flex flex-col items-center justify-center text-center p-3">
-                        <svg class="w-6 h-6 text-zinc-500 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-                        </svg>
-                        <p class="text-[11px] text-zinc-400 font-medium">Kamera deaktiviert</p>
-                        <p class="text-[10px] text-zinc-500">Bewege die Maus oder starte Tracking</p>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="btn-webcam" onclick="toggleWebcam()"
-                        class="col-span-2 py-2 px-3 rounded-lg bg-blurple hover:bg-blurple-hover active:bg-blurple-active text-white font-semibold text-xs transition flex items-center justify-center gap-2 shadow">
-                        <span id="btn-webcam-label">Webcam Tracking starten</span>
-                    </button>
-
-                    <!-- Mikrofon Reaktion -->
-                    <button id="btn-mic" onclick="toggleMicrophone()"
-                        class="py-2 px-2.5 rounded-lg bg-onyx-base hover:bg-onyx-hover border border-onyx-border text-[11px] font-medium text-zinc-200 transition flex items-center justify-center gap-1.5">
-                        <span id="mic-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
-                        <span id="btn-mic-label">Mikrofon: Aus</span>
-                    </button>
-
-                    <!-- Arm-Modell Umschalter (Classic 4px vs Slim 3px) -->
-                    <button id="btn-arm-model" onclick="toggleArmModel()"
-                        class="py-2 px-2.5 rounded-lg bg-onyx-base hover:bg-onyx-hover border border-onyx-border text-[11px] font-medium text-zinc-200 transition flex items-center justify-center gap-1.5">
-                        <span id="arm-model-label">Arme: Classic (4px)</span>
-                    </button>
-                </div>
-
-                <!-- Audio Pegel Balken -->
-                <div id="mic-meter-wrap" class="hidden space-y-1 pt-0.5">
-                    <div class="flex justify-between text-[10px] text-zinc-400">
-                        <span>Sprach-Animation (Kopf-Wippen & Mund)</span>
-                        <span id="mic-db-label" class="font-mono">0%</span>
-                    </div>
-                    <div class="w-full h-1.5 bg-onyx-base rounded-full overflow-hidden">
-                        <div id="mic-meter-bar" class="h-full bg-emerald-400 w-0 transition-all duration-75"></div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- 2. Minecraft Skin Auswahl, Upload & Username Loader -->
-            <section class="bg-onyx-card rounded-xl p-3 border border-onyx-border/60 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">2. Minecraft Skin (64×64)</span>
-                    <span id="active-skin-tag" class="text-[10px] font-mono text-zinc-400 bg-onyx-base px-2 py-0.5 rounded">Duck Hoodie</span>
-                </div>
-
-                <!-- Presets -->
-                <div class="grid grid-cols-3 gap-1.5">
-                    <button onclick="selectPresetSkin('duck')" id="skin-btn-duck"
-                        class="skin-preset-card ring-2 ring-blurple bg-onyx-base hover:bg-onyx-hover rounded-lg p-2 text-center transition">
-                        <div class="w-6 h-6 mx-auto mb-1 rounded bg-amber-400 text-onyx-base font-bold text-[10px] flex items-center justify-center shadow-inner">DU</div>
-                        <div class="text-[11px] font-medium text-zinc-200 truncate">Enten-Hoodie</div>
-                    </button>
-                    <button onclick="selectPresetSkin('hoodie')" id="skin-btn-hoodie"
-                        class="skin-preset-card bg-onyx-base hover:bg-onyx-hover rounded-lg p-2 text-center transition">
-                        <div class="w-6 h-6 mx-auto mb-1 rounded bg-rose-700 text-white font-bold text-[10px] flex items-center justify-center shadow-inner">RD</div>
-                        <div class="text-[11px] font-medium text-zinc-200 truncate">Red Hoodie</div>
-                    </button>
-                    <button onclick="selectPresetSkin('steve')" id="skin-btn-steve"
-                        class="skin-preset-card bg-onyx-base hover:bg-onyx-hover rounded-lg p-2 text-center transition">
-                        <div class="w-6 h-6 mx-auto mb-1 rounded bg-cyan-600 text-white font-bold text-[10px] flex items-center justify-center shadow-inner">ST</div>
-                        <div class="text-[11px] font-medium text-zinc-200 truncate">Steve</div>
-                    </button>
-                </div>
-
-                <!-- Drag & Drop / Datei Upload Zone -->
-                <div id="skin-dropzone" onclick="document.getElementById('skin-file-input').click()"
-                    class="border border-dashed border-onyx-border hover:border-blurple bg-onyx-base/70 rounded-lg p-2.5 text-center cursor-pointer transition">
-                    <input type="file" id="skin-file-input" accept="image/png" class="hidden" onchange="handleSkinFile(event)">
-                    <p class="text-xs font-medium text-zinc-300">PNG Skin hier ablegen oder klicken</p>
-                    <p class="text-[10px] text-zinc-500 mt-0.5">Unterstützt 64×64 & 64×32 inklusive aller Overlays</p>
-                </div>
-
-                <!-- Minecraft Username Loader -->
-                <div class="flex gap-1.5">
-                    <input type="text" id="mc-username-input" placeholder="Minecraft Username (z.B. Dream)"
-                        onkeydown="if(event.key==='Enter') loadSkinByUsername()"
-                        class="flex-1 min-w-0 bg-onyx-base border border-onyx-border focus:border-blurple rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 outline-none">
-                    <button onclick="loadSkinByUsername()"
-                        class="px-3 py-1.5 rounded-lg bg-blurple hover:bg-blurple-hover text-white text-xs font-semibold transition shrink-0">
-                        Laden
-                    </button>
-                </div>
-            </section>
-
-            <!-- 3. Kamera & Glättung -->
-            <section class="bg-onyx-card rounded-xl p-3 border border-onyx-border/60 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">3. Kamera & Smoothing</span>
-                    <button onclick="resetCamera()" class="text-[11px] text-blurple hover:underline font-medium">Reset</button>
-                </div>
-
-                <div class="space-y-2">
-                    <div>
-                        <div class="flex justify-between text-[11px] mb-1">
-                            <span class="text-zinc-300">Zoom (Distanz)</span>
-                            <span id="val-zoom" class="font-mono text-zinc-400">2.60</span>
-                        </div>
-                        <input type="range" id="slider-zoom" min="1.4" max="4.5" step="0.05" value="2.6" class="w-full" oninput="updateCameraFromUI()">
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-[11px] mb-1">
-                            <span class="text-zinc-300">Kamera-Höhe</span>
-                            <span id="val-height" class="font-mono text-zinc-400">0.12</span>
-                        </div>
-                        <input type="range" id="slider-height" min="-0.8" max="0.9" step="0.02" value="0.12" class="w-full" oninput="updateCameraFromUI()">
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-[11px] mb-1">
-                            <span class="text-zinc-300">Kamerawinkel (Horizontal)</span>
-                            <span id="val-angle" class="font-mono text-zinc-400">0°</span>
-                        </div>
-                        <input type="range" id="slider-angle" min="-180" max="180" step="1" value="0" class="w-full" oninput="updateCameraFromUI()">
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-[11px] mb-1">
-                            <span class="text-zinc-300">Tracking-Glättung (Lerp)</span>
-                            <span id="val-lerp" class="font-mono text-zinc-400">0.22</span>
-                        </div>
-                        <input type="range" id="slider-lerp" min="0.05" max="0.65" step="0.01" value="0.22" class="w-full" oninput="updateCameraFromUI()">
-                    </div>
-                </div>
-            </section>
-
-            <!-- 4. OBS Studio Transparent-Modus -->
-            <section class="bg-onyx-card rounded-xl p-3 border border-onyx-border/60 space-y-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block">4. OBS Studio Integration</span>
-
-                <button onclick="setOBSMode(true)"
-                    class="w-full py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition flex items-center justify-center gap-2 shadow">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                    </svg>
-                    <span>OBS-Modus (UI ausblenden)</span>
-                </button>
-
-                <button onclick="copyOBSLink()"
-                    class="w-full py-1.5 px-3 rounded-lg bg-onyx-base hover:bg-onyx-hover border border-onyx-border text-[11px] font-medium text-zinc-300 transition">
-                    OBS-Link mit ?obs=1 kopieren
-                </button>
-
-                <p class="text-[10px] text-zinc-400 leading-relaxed pt-0.5">
-                    Tipp: Mit <code class="text-emerald-400">?obs=1</code> in der OBS Browser-Quelle startet das Tracking automatisch ohne Hintergrund &amp; UI. Drücke <kbd class="px-1 bg-onyx-base rounded text-zinc-200">H</kbd> oder doppelklicke zum Einblenden.
-                </p>
-            </section>
-        </aside>
+    <!-- Skin Section -->
+    <div class="section">
+      <div class="section-title">Minecraft Skin</div>
+      <div class="row">
+        <input type="text" id="username-input" value="whoevenisnils" placeholder="Minecraft Username..." />
+        <button id="load-user-btn">Laden</button>
+      </div>
+      <div class="row">
+        <button id="upload-btn" class="secondary full">PNG-Skin hochladen</button>
+        <input type="file" id="skin-file" accept="image/png" hidden />
+      </div>
+      <div class="row">
+        <button id="arm-type-btn" class="secondary full">Arm-Typ: Classic (4px)</button>
+      </div>
+      <div id="skin-status" class="status-text">Lade Standard-Skin (whoevenisnils)...</div>
     </div>
 
-    <!-- Haupt-Logik: Three.js Rig + MediaPipe Tasks Vision (ES Module) -->
-    <script type="module">
-        import {
-            FilesetResolver,
-            FaceLandmarker,
-            PoseLandmarker
-        } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+    <!-- Tracking Section -->
+    <div class="section">
+      <div class="section-title">Kamera & Audio Tracking</div>
+      <div class="row">
+        <button id="start-track-btn" class="success full">Tracking starten</button>
+      </div>
+      <div class="toggle-row">
+        <span>Kopf-Pitch invertieren</span>
+        <input type="checkbox" id="invert-pitch" />
+      </div>
+      <div class="toggle-row">
+        <span>Arme tracken (Pose)</span>
+        <input type="checkbox" id="enable-arms" checked />
+      </div>
+      <div class="toggle-row">
+        <span>Mikrofon-Sprachbewegung</span>
+        <input type="checkbox" id="enable-mic" checked />
+      </div>
+      <div class="slider-row">
+        <label><span>Glättung (Smoothing)</span><span id="smooth-val">0.22</span></label>
+        <input type="range" id="smooth-slider" min="0.05" max="0.6" step="0.01" value="0.22" />
+      </div>
+      <div id="track-status" class="status-text">Bereit. Im OBS-Link startet das Tracking automatisch.</div>
+    </div>
 
-        /**
-         * ============================================================================
-         * ZENTRALER APP-STATE
-         * ============================================================================
-         */
-        const appState = {
-            obsMode: false,
-            webcamRunning: false,
-            micRunning: false,
-            isSlimModel: false, // false = Classic 4px Arme, true = Slim/Alex 3px Arme
-            currentSkinCanvas: null,
-            lerpFactor: 0.22,
-            camDistance: 2.6,
-            camHeight: 0.12,
-            camYawDeg: 0,
-            camPitchRad: 0.04,
-            isDragging: false,
-            dragStart: { x: 0, y: 0 },
-            mouseNorm: { x: 0, y: 0 },
-            audioLevel: 0,
-            targetPose: {
-                headYaw: 0,
-                headPitch: 0,
-                headRoll: 0,
-                bodyYaw: 0,
-                leftArmX: 0.04,
-                leftArmZ: 0.06,
-                rightArmX: 0.04,
-                rightArmZ: -0.06,
-                mouthOpen: 0
-            },
-            fpsCounter: 0,
-            lastFpsUpdate: performance.now()
+    <!-- OBS Section -->
+    <div class="section">
+      <div class="section-title">OBS Studio Integration</div>
+      <div class="row">
+        <button id="copy-obs-btn" class="full">OBS-Link kopieren (Auto-Start + Skin)</button>
+      </div>
+      <div class="row">
+        <button id="obs-mode-btn" class="secondary full">OBS-Ansicht jetzt testen (Taste H)</button>
+      </div>
+      <div id="obs-status" class="status-text">Kopiert die URL mit ?obs=1&autostart=1&skin=whoevenisnils in die Zwischenablage.</div>
+    </div>
+  </aside>
+
+  <div id="hint-bar" class="hint-bar">Doppelklick oder Taste <b>H</b> blendet das Menü wieder ein</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+        "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { FaceLandmarker, PoseLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+
+    // --- URL Parameter auslesen ---
+    const params = new URLSearchParams(window.location.search);
+    const isObsParam = params.get('obs') === '1';
+    const isAutoStart = params.get('autostart') === '1' || isObsParam;
+    const initialSkinUser = params.get('skin') || 'whoevenisnils';
+    const initialSlim = params.get('slim') === '1';
+
+    // --- DOM Elemente ---
+    const canvas = document.getElementById('viewport');
+    const sidebar = document.getElementById('sidebar');
+    const camWrap = document.getElementById('cam-preview-wrap');
+    const hintBar = document.getElementById('hint-bar');
+    const videoEl = document.getElementById('webcam');
+    const trackDot = document.getElementById('track-dot');
+    const trackLabel = document.getElementById('track-label');
+
+    const usernameInput = document.getElementById('username-input');
+    const loadUserBtn = document.getElementById('load-user-btn');
+    const uploadBtn = document.getElementById('upload-btn');
+    const skinFileInput = document.getElementById('skin-file');
+    const armTypeBtn = document.getElementById('arm-type-btn');
+    const skinStatus = document.getElementById('skin-status');
+
+    const startTrackBtn = document.getElementById('start-track-btn');
+    const invertPitchCheckbox = document.getElementById('invert-pitch');
+    const enableArmsCheckbox = document.getElementById('enable-arms');
+    const enableMicCheckbox = document.getElementById('enable-mic');
+    const smoothSlider = document.getElementById('smooth-slider');
+    const smoothValLabel = document.getElementById('smooth-val');
+    const trackStatus = document.getElementById('track-status');
+
+    const copyObsBtn = document.getElementById('copy-obs-btn');
+    const obsModeBtn = document.getElementById('obs-mode-btn');
+    const obsStatus = document.getElementById('obs-status');
+
+    usernameInput.value = initialSkinUser;
+
+    // --- Three.js Szene & Renderer (Transparent für OBS) ---
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: true,
+      preserveDrawingBuffer: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0);
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.35, 3.6);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.25, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.update();
+
+    // Beleuchtung
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.35);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(2.5, 4.5, 3.5);
+    scene.add(dirLight);
+
+    const backLight = new THREE.DirectionalLight(0x99aaff, 0.35);
+    backLight.position.set(-2.5, 2.5, -3.5);
+    scene.add(backLight);
+
+    // --- Minecraft 64x64 Skin UV Helper ---
+    let isSlimModel = initialSlim;
+    let currentSkinCanvas = null;
+
+    function createSkinTexture(sourceCanvas) {
+      const tex = new THREE.CanvasTexture(sourceCanvas);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // Standard Minecraft Box UV Mapping (64x64)
+    // Reihenfolge BoxGeometry Faces: +X (links am Char), -X (rechts am Char), +Y (oben), -Y (unten), +Z (vorne), -Z (hinten)
+    function applyBoxUV(geometry, u, v, w, h, d, texW = 64, texH = 64) {
+      const uvAttr = geometry.attributes.uv;
+      const faces = [
+        // +X (Character Left) -> MC "Left" (u + d + w, v + d, d, h)
+        [u + d + w, v + d, d, h],
+        // -X (Character Right) -> MC "Right" (u, v + d, d, h)
+        [u, v + d, d, h],
+        // +Y (Top) -> MC "Top" (u + d, v, w, d)
+        [u + d, v, w, d],
+        // -Y (Bottom) -> MC "Bottom" (u + d + w, v, w, d)
+        [u + d + w, v, w, d],
+        // +Z (Front) -> MC "Front" (u + d, v + d, w, h)
+        [u + d, v + d, w, h],
+        // -Z (Back) -> MC "Back" (u + d + w + d, v + d, w, h)
+        [u + d + w + d, v + d, w, h]
+      ];
+
+      for (let f = 0; f < 6; f++) {
+        const [fu, fv, fw, fh] = faces[f];
+        const u0 = fu / texW;
+        const u1 = (fu + fw) / texW;
+        // Three.js UV V=1 ist oben, MC Texture Y=0 ist oben
+        const v1 = 1 - fv / texH;
+        const v0 = 1 - (fv + fh) / texH;
+
+        const idx = f * 4;
+        uvAttr.setXY(idx + 0, u0, v1);
+        uvAttr.setXY(idx + 1, u1, v1);
+        uvAttr.setXY(idx + 2, u0, v0);
+        uvAttr.setXY(idx + 3, u1, v0);
+      }
+      uvAttr.needsUpdate = true;
+    }
+
+    function createPartMesh(w, h, d, u, v, material, inflate = 0) {
+      const scale = 1 / 16;
+      const geo = new THREE.BoxGeometry(
+        (w + inflate * 2) * scale,
+        (h + inflate * 2) * scale,
+        (d + inflate * 2) * scale
+      );
+      applyBoxUV(geo, u, v, w, h, d);
+      return new THREE.Mesh(geo, material);
+    }
+
+    // --- Charakter-Hierarchie ---
+    const characterRoot = new THREE.Group();
+    scene.add(characterRoot);
+
+    const bodyPivot = new THREE.Group();
+    bodyPivot.position.set(0, 0.75, 0);
+    characterRoot.add(bodyPivot);
+
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.75, 0); // Oberkante Torso
+    bodyPivot.add(headPivot);
+
+    const leftArmPivot = new THREE.Group();
+    bodyPivot.add(leftArmPivot);
+
+    const rightArmPivot = new THREE.Group();
+    bodyPivot.add(rightArmPivot);
+
+    const leftLegPivot = new THREE.Group();
+    leftLegPivot.position.set(2 / 16, 0.75, 0);
+    characterRoot.add(leftLegPivot);
+
+    const rightLegPivot = new THREE.Group();
+    rightLegPivot.position.set(-2 / 16, 0.75, 0);
+    characterRoot.add(rightLegPivot);
+
+    let baseMat = null;
+    let overlayMat = null;
+
+    function rebuildCharacterMeshes(texture) {
+      // Alte Meshes entfernen
+      [bodyPivot, headPivot, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot].forEach(group => {
+        while (group.children.length > 0) {
+          const child = group.children[0];
+          if (child.geometry) child.geometry.dispose();
+          group.remove(child);
+        }
+      });
+      // headPivot wieder an bodyPivot anhängen
+      bodyPivot.add(headPivot);
+      bodyPivot.add(leftArmPivot);
+      bodyPivot.add(rightArmPivot);
+
+      baseMat = new THREE.MeshLambertMaterial({
+        map: texture,
+        alphaTest: 0.1
+      });
+
+      overlayMat = new THREE.MeshLambertMaterial({
+        map: texture,
+        transparent: true,
+        alphaTest: 0.05,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+
+      const armW = isSlimModel ? 3 : 4;
+      armTypeBtn.textContent = isSlimModel ? 'Arm-Typ: Slim / Alex (3px)' : 'Arm-Typ: Classic / Steve (4px)';
+
+      // Kopf (8x8x8)
+      const headBase = createPartMesh(8, 8, 8, 0, 0, baseMat, 0);
+      headBase.position.y = 4 / 16;
+      const headHat = createPartMesh(8, 8, 8, 32, 0, overlayMat, 0.45);
+      headHat.position.y = 4 / 16;
+      headPivot.add(headBase, headHat);
+
+      // Torso (8x12x4)
+      const torsoBase = createPartMesh(8, 12, 4, 16, 16, baseMat, 0);
+      torsoBase.position.y = 6 / 16;
+      const torsoJacket = createPartMesh(8, 12, 4, 16, 32, overlayMat, 0.28);
+      torsoJacket.position.y = 6 / 16;
+      bodyPivot.add(torsoBase, torsoJacket);
+
+      // Linker Arm (+X Seite des Charakters)
+      const armOffsetX = (4 + armW / 2) / 16;
+      leftArmPivot.position.set(armOffsetX, 10 / 16, 0);
+      const lArmBase = createPartMesh(armW, 12, 4, 32, 48, baseMat, 0);
+      lArmBase.position.y = -4 / 16;
+      const lArmSleeve = createPartMesh(armW, 12, 4, 48, 48, overlayMat, 0.26);
+      lArmSleeve.position.y = -4 / 16;
+      leftArmPivot.add(lArmBase, lArmSleeve);
+
+      // Rechter Arm (-X Seite des Charakters)
+      rightArmPivot.position.set(-armOffsetX, 10 / 16, 0);
+      const rArmBase = createPartMesh(armW, 12, 4, 40, 16, baseMat, 0);
+      rArmBase.position.y = -4 / 16;
+      const rArmSleeve = createPartMesh(armW, 12, 4, 40, 32, overlayMat, 0.26);
+      rArmSleeve.position.y = -4 / 16;
+      rightArmPivot.add(rArmBase, rArmSleeve);
+
+      // Linkes Bein (+X)
+      const lLegBase = createPartMesh(4, 12, 4, 16, 48, baseMat, 0);
+      lLegBase.position.y = -6 / 16;
+      const lLegPants = createPartMesh(4, 12, 4, 0, 48, overlayMat, 0.26);
+      lLegPants.position.y = -6 / 16;
+      leftLegPivot.add(lLegBase, lLegPants);
+
+      // Rechtes Bein (-X)
+      const rLegBase = createPartMesh(4, 12, 4, 0, 16, baseMat, 0);
+      rLegBase.position.y = -6 / 16;
+      const rLegPants = createPartMesh(4, 12, 4, 0, 32, overlayMat, 0.26);
+      rLegPants.position.y = -6 / 16;
+      rightLegPivot.add(rLegBase, rLegPants);
+    }
+
+    // --- Fallback Skin (Gelber Enten-Hoodie) ---
+    function generateFallbackDuckSkin() {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 64, 64);
+
+      // Hautfarbe Kopf
+      ctx.fillStyle = '#f2c29b';
+      ctx.fillRect(8, 8, 8, 8);
+      ctx.fillRect(0, 8, 8, 8);
+      ctx.fillRect(16, 8, 8, 8);
+      ctx.fillRect(24, 8, 8, 8);
+      ctx.fillRect(8, 0, 8, 8);
+
+      // Augen & Mund
+      ctx.fillStyle = '#1f2328';
+      ctx.fillRect(9, 11, 2, 2);
+      ctx.fillRect(13, 11, 2, 2);
+      ctx.fillStyle = '#d98a6c';
+      ctx.fillRect(11, 14, 2, 1);
+
+      // Gelbe Enten-Kapuze (Hat Layer 32,0)
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(32, 0, 32, 16);
+      // Gesichtsfenster freischneiden
+      ctx.clearRect(41, 9, 6, 6);
+      // Entenschnabel oben auf der Kapuze
+      ctx.fillStyle = '#ff922b';
+      ctx.fillRect(42, 7, 4, 2);
+
+      // Gelber Hoodie Torso
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(16, 16, 24, 16);
+      // Hoodie-Tasche vorne
+      ctx.fillStyle = '#fcc419';
+      ctx.fillRect(21, 24, 6, 4);
+
+      // Arme gelb
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(40, 16, 16, 16);
+      ctx.fillRect(32, 48, 16, 16);
+      // Hände
+      ctx.fillStyle = '#f2c29b';
+      ctx.fillRect(44, 28, 4, 4);
+      ctx.fillRect(36, 60, 4, 4);
+
+      // Dunkle Jeans
+      ctx.fillStyle = '#2b3a4a';
+      ctx.fillRect(0, 16, 16, 16);
+      ctx.fillRect(16, 48, 16, 16);
+
+      return c;
+    }
+
+    function applySkinFromImage(img, labelText) {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, 64, 64);
+
+      currentSkinCanvas = c;
+      const tex = createSkinTexture(c);
+      rebuildCharacterMeshes(tex);
+      skinStatus.textContent = labelText;
+    }
+
+    // Skin über öffentliche Minecraft Skin-APIs laden (mit Fallback-Kette)
+    async function loadSkinByUsername(username) {
+      const cleanName = username.trim();
+      if (!cleanName) return;
+
+      skinStatus.textContent = `Lade Skin für "${cleanName}"...`;
+
+      const urls = [
+        `https://mc-heads.net/skin/${encodeURIComponent(cleanName)}`,
+        `https://minotar.net/skin/${encodeURIComponent(cleanName)}`,
+        `https://mineskin.eu/skin/${encodeURIComponent(cleanName)}`
+      ];
+
+      for (const url of urls) {
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const image = new Image();
+            image.crossOrigin = 'anonymous';
+            image.onload = () => resolve(image);
+            image.onerror = reject;
+            image.src = `${url}?t=${Date.now()}`;
+          });
+          applySkinFromImage(img, `Skin aktiv: ${cleanName}`);
+          return;
+        } catch (err) {
+          // Nächste API probieren
+        }
+      }
+
+      // Falls alle APIs blockiert sind, Fallback nutzen
+      const fallback = generateFallbackDuckSkin();
+      rebuildCharacterMeshes(createSkinTexture(fallback));
+      skinStatus.textContent = `Konnte "${cleanName}" nicht laden – Fallback-Skin aktiv.`;
+    }
+
+    // Initiales Modell laden
+    currentSkinCanvas = generateFallbackDuckSkin();
+    rebuildCharacterMeshes(createSkinTexture(currentSkinCanvas));
+    loadSkinByUsername(initialSkinUser);
+
+    // UI Skin Events
+    loadUserBtn.addEventListener('click', () => {
+      loadSkinByUsername(usernameInput.value);
+    });
+
+    usernameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadSkinByUsername(usernameInput.value);
+    });
+
+    uploadBtn.addEventListener('click', () => skinFileInput.click());
+
+    skinFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          applySkinFromImage(img, `Eigener PNG-Skin: ${file.name}`);
         };
-
-        // Three.js Referenzen
-        let scene, camera, renderer, characterRoot;
-        let rig = {};
-
-        // MediaPipe Tasks Vision Instanzen
-        let faceLandmarker = null;
-        let poseLandmarker = null;
-        let visionInitPromise = null;
-        let lastVideoTime = -1;
-
-        // Web Audio Instanzen
-        let audioCtx = null;
-        let audioAnalyser = null;
-        let micMediaStream = null;
-
-        /**
-         * Toast-Benachrichtigung anzeigen (kein alert())
-         */
-        function showToast(message, duration = 4000) {
-            const box = document.getElementById('toast-box');
-            const txt = document.getElementById('toast-text');
-            txt.textContent = message;
-            box.classList.remove('hidden');
-            clearTimeout(box._timer);
-            box._timer = setTimeout(() => box.classList.add('hidden'), duration);
-        }
-
-        /**
-         * ============================================================================
-         * 1. PROZEDURALER 64x64 SKIN-GENERATOR (ENTEN-HOODIE, RED HOODIE, STEVE)
-         * ============================================================================
-         */
-        function createPresetSkinCanvas(type = 'duck') {
-            const canvas = document.createElement('canvas');
-            canvas.width = 64;
-            canvas.height = 64;
-            const ctx = canvas.getContext('2d');
-            ctx.imageSmoothingEnabled = false;
-
-            const px = (x, y, w, h, color) => {
-                ctx.fillStyle = color;
-                ctx.fillRect(x, y, w, h);
-            };
-
-            if (type === 'duck') {
-                // Freundlicher Charakter im gelben Enten-Hoodie
-                const skin = '#f7d3ba';
-                const skinDark = '#e0b396';
-                const hair = '#4a3125';
-                const hairLight = '#634333';
-                const duckYellow = '#facc15';
-                const duckShade = '#eab308';
-                const duckOrange = '#f97316';
-                const pants = '#272932';
-                const shoes = '#18191f';
-
-                // Kopf Base (0,0 -> 32,16)
-                px(8, 0, 8, 8, hair);
-                px(16, 0, 8, 8, skinDark);
-                px(0, 8, 8, 8, hair);
-                px(8, 8, 8, 8, skin);
-                px(16, 8, 8, 8, hair);
-                px(24, 8, 8, 8, hair);
-                // Gesicht
-                px(8, 8, 8, 2, hair);
-                px(9, 12, 2, 1, '#ffffff');
-                px(10, 12, 1, 1, '#2563eb');
-                px(13, 12, 2, 1, '#ffffff');
-                px(13, 12, 1, 1, '#2563eb');
-                px(11, 14, 2, 1, '#d98a7c');
-
-                // Hat / Enten-Kapuzen-Overlay (32,0 -> 64,16)
-                px(40, 0, 8, 8, duckYellow);     // Kapuze oben
-                px(32, 8, 8, 6, duckYellow);     // Kapuze rechts
-                px(48, 8, 8, 6, duckYellow);     // Kapuze links
-                px(56, 8, 8, 8, duckShade);      // Kapuze hinten
-                // Entenschnabel & Augen auf der Kapuzen-Stirn (40,8 -> 48,11)
-                px(40, 8, 8, 2, duckYellow);
-                px(41, 9, 1, 1, '#1e1f22');      // Entenauge L
-                px(46, 9, 1, 1, '#1e1f22');      // Entenauge R
-                px(42, 10, 4, 1, duckOrange);    // Entenschnabel
-
-                // Torso Base (16,16 -> 40,32)
-                px(20, 16, 8, 4, duckShade);
-                px(28, 16, 8, 4, duckShade);
-                px(16, 20, 4, 12, duckShade);
-                px(20, 20, 8, 12, duckYellow);
-                px(28, 20, 4, 12, duckShade);
-                px(32, 20, 8, 12, duckShade);
-                // Hoodie-Tasche & Kordeln
-                px(22, 21, 1, 3, '#ffffff');
-                px(25, 21, 1, 3, '#ffffff');
-                px(21, 27, 6, 4, duckShade);
-
-                // Torso Jacket Overlay (16,32 -> 40,48)
-                px(20, 36, 8, 2, duckOrange);    // Kragen-Akzent
-
-                // Rechter Arm Base & Sleeve Overlay (40,16 -> 56,48)
-                px(44, 16, 4, 4, duckYellow);
-                px(48, 16, 4, 4, skinDark);
-                px(40, 20, 16, 10, duckYellow);
-                px(40, 30, 16, 2, skin);
-                // Sleeve Overlay
-                px(40, 45, 16, 2, duckShade);
-
-                // Linker Arm Base & Sleeve Overlay (32,48 -> 64,64)
-                px(36, 48, 4, 4, duckYellow);
-                px(40, 48, 4, 4, skinDark);
-                px(32, 52, 16, 10, duckYellow);
-                px(32, 62, 16, 2, skin);
-                // Sleeve Overlay (48,48 -> 64,64)
-                px(48, 61, 16, 2, duckShade);
-
-                // Rechtes Bein Base & Pants Overlay (0,16 -> 16,48)
-                px(4, 16, 4, 4, pants);
-                px(8, 16, 4, 4, shoes);
-                px(0, 20, 16, 10, pants);
-                px(0, 30, 16, 2, shoes);
-                px(0, 45, 16, 2, '#3b3e4a');     // Schuh-Rand Overlay
-
-                // Linkes Bein Base & Pants Overlay (16,48 -> 32,64 & 0,48 -> 16,64)
-                px(20, 48, 4, 4, pants);
-                px(24, 48, 4, 4, shoes);
-                px(16, 52, 16, 10, pants);
-                px(16, 62, 16, 2, shoes);
-                px(0, 61, 16, 2, '#3b3e4a');     // Schuh-Rand Overlay
-
-            } else if (type === 'hoodie') {
-                // Dunkelroter Aesthetic Hoodie
-                const skin = '#f5cbb7';
-                const skinShade = '#dfa991';
-                const hair = '#36201a';
-                const hairHi = '#4d2e26';
-                const hoodie = '#6e2330';
-                const hoodieDark = '#4f1721';
-                const pants = '#1e2028';
-                const shoes = '#111216';
-
-                px(8, 0, 8, 8, hair);
-                px(16, 0, 8, 8, skinShade);
-                px(0, 8, 8, 8, hair);
-                px(8, 8, 8, 8, skin);
-                px(16, 8, 8, 8, hair);
-                px(24, 8, 8, 8, hair);
-
-                px(8, 8, 8, 2, hair);
-                px(9, 12, 2, 1, '#ffffff');
-                px(10, 12, 1, 1, '#2b1815');
-                px(13, 12, 2, 1, '#ffffff');
-                px(13, 12, 1, 1, '#2b1815');
-
-                // Hat Hair Overlay
-                px(40, 0, 8, 8, hairHi);
-                px(32, 8, 8, 5, hair);
-                px(48, 8, 8, 5, hair);
-                px(56, 8, 8, 7, hair);
-                px(40, 8, 8, 2, hairHi);
-                px(40, 10, 2, 2, hair);
-                px(46, 10, 2, 2, hair);
-
-                // Torso
-                px(20, 16, 8, 4, hoodieDark);
-                px(28, 16, 8, 4, hoodieDark);
-                px(16, 20, 4, 12, hoodieDark);
-                px(20, 20, 8, 12, hoodie);
-                px(28, 20, 4, 12, hoodieDark);
-                px(32, 20, 8, 12, hoodieDark);
-                px(22, 21, 1, 4, '#e2c2c6');
-                px(25, 21, 1, 4, '#e2c2c6');
-
-                // Arme & Beine
-                px(44, 16, 4, 4, hoodie);
-                px(40, 20, 16, 10, hoodie);
-                px(40, 30, 16, 2, skin);
-
-                px(36, 48, 4, 4, hoodie);
-                px(32, 52, 16, 10, hoodie);
-                px(32, 62, 16, 2, skin);
-
-                px(0, 20, 16, 10, pants);
-                px(0, 30, 16, 2, shoes);
-                px(16, 52, 16, 10, pants);
-                px(16, 62, 16, 2, shoes);
-
-            } else {
-                // Klassischer Steve Skin
-                const skin = '#b57b5b';
-                const hair = '#3b2718';
-                const shirt = '#00a8a8';
-                const pants = '#3b449b';
-                const shoes = '#4a4a4a';
-
-                px(8, 0, 8, 8, hair);
-                px(16, 0, 8, 8, skin);
-                px(0, 8, 32, 8, skin);
-                px(0, 8, 8, 2, hair);
-                px(8, 8, 8, 2, hair);
-                px(16, 8, 8, 2, hair);
-                px(24, 8, 8, 8, hair);
-                px(9, 12, 1, 1, '#ffffff');
-                px(10, 12, 1, 1, '#4b3b8c');
-                px(14, 12, 1, 1, '#ffffff');
-                px(13, 12, 1, 1, '#4b3b8c');
-                px(10, 14, 4, 2, '#6b4228');
-
-                px(16, 20, 24, 12, shirt);
-                px(20, 16, 8, 4, shirt);
-                px(40, 20, 16, 4, shirt);
-                px(40, 24, 16, 8, skin);
-                px(32, 52, 16, 4, shirt);
-                px(32, 56, 16, 8, skin);
-                px(0, 20, 16, 10, pants);
-                px(0, 30, 16, 2, shoes);
-                px(16, 52, 16, 10, pants);
-                px(16, 62, 16, 2, shoes);
-            }
-
-            return canvas;
-        }
-
-        /**
-         * ============================================================================
-         * 2. EXAKTES 64x64 MINECRAFT UV-MAPPING & 3D RIG AUFBAU
-         * ============================================================================
-         */
-        function applyMinecraftUVs(geometry, u, v, width, height, depth) {
-            const texW = 64;
-            const texH = 64;
-
-            // Three.js BoxGeometry Faces: 0:+X (Links), 1:-X (Rechts), 2:+Y (Oben), 3:-Y (Unten), 4:+Z (Vorne), 5:-Z (Hinten)
-            const faces = [
-                [u + depth + width, v + depth, depth, height],
-                [u, v + depth, depth, height],
-                [u + depth, v, width, depth],
-                [u + depth + width, v, width, depth],
-                [u + depth, v + depth, width, height],
-                [u + depth + width + depth, v + depth, width, height]
-            ];
-
-            const uvAttr = geometry.attributes.uv;
-            const eps = 0.02; // Verhindert Subpixel-Texture-Bleeding
-
-            for (let i = 0; i < 6; i++) {
-                const [fx, fy, fw, fh] = faces[i];
-                const u0 = (fx + eps) / texW;
-                const u1 = (fx + fw - eps) / texW;
-                const v1 = 1 - (fy + eps) / texH;
-                const v0 = 1 - (fy + fh - eps) / texH;
-
-                const idx = i * 4;
-                uvAttr.setXY(idx + 0, u0, v1);
-                uvAttr.setXY(idx + 1, u1, v1);
-                uvAttr.setXY(idx + 2, u0, v0);
-                uvAttr.setXY(idx + 3, u1, v0);
-            }
-            uvAttr.needsUpdate = true;
-        }
-
-        /**
-         * Baut oder aktualisiert das komplette 3D-Minecraft-Charakter-Rig
-         * Unterstützt Classic (4px Arme) & Slim/Alex (3px Arme) + alle 6 Overlay-Layer
-         */
-        function buildCharacterRig() {
-            if (characterRoot) {
-                scene.remove(characterRoot);
-            }
-
-            const s = 0.0625; // 1 Minecraft Pixel = 0.0625 World Units
-            const armW = appState.isSlimModel ? 3 : 4;
-
-            characterRoot = new THREE.Group();
-            scene.add(characterRoot);
-
-            const skinTex = new THREE.CanvasTexture(appState.currentSkinCanvas);
-            skinTex.magFilter = THREE.NearestFilter;
-            skinTex.minFilter = THREE.NearestFilter;
-
-            const baseMat = new THREE.MeshLambertMaterial({
-                map: skinTex,
-                transparent: false
-            });
-
-            const overlayMat = new THREE.MeshLambertMaterial({
-                map: skinTex,
-                transparent: true,
-                alphaTest: 0.05,
-                side: THREE.DoubleSide
-            });
-
-            // 1. Torso Pivot
-            const bodyPivot = new THREE.Group();
-            bodyPivot.position.set(0, 0.12, 0);
-            characterRoot.add(bodyPivot);
-            rig.body = bodyPivot;
-
-            const torsoGeo = new THREE.BoxGeometry(8 * s, 12 * s, 4 * s);
-            applyMinecraftUVs(torsoGeo, 16, 16, 8, 12, 4);
-            const torsoMesh = new THREE.Mesh(torsoGeo, baseMat);
-            torsoMesh.position.set(0, -6 * s, 0);
-            bodyPivot.add(torsoMesh);
-
-            // Jacket Overlay (16, 32)
-            const jacketGeo = new THREE.BoxGeometry(8.5 * s, 12.5 * s, 4.5 * s);
-            applyMinecraftUVs(jacketGeo, 16, 32, 8, 12, 4);
-            const jacketMesh = new THREE.Mesh(jacketGeo, overlayMat);
-            jacketMesh.position.set(0, -6 * s, 0);
-            bodyPivot.add(jacketMesh);
-
-            // 2. Kopf Pivot
-            const headPivot = new THREE.Group();
-            headPivot.position.set(0, 0, 0);
-            bodyPivot.add(headPivot);
-            rig.head = headPivot;
-
-            const headGeo = new THREE.BoxGeometry(8 * s, 8 * s, 8 * s);
-            applyMinecraftUVs(headGeo, 0, 0, 8, 8, 8);
-            const headMesh = new THREE.Mesh(headGeo, baseMat);
-            headMesh.position.set(0, 4 * s, 0);
-            headPivot.add(headMesh);
-
-            // Hat / Head Overlay (32, 0)
-            const hatGeo = new THREE.BoxGeometry(8.9 * s, 8.9 * s, 8.9 * s);
-            applyMinecraftUVs(hatGeo, 32, 0, 8, 8, 8);
-            const hatMesh = new THREE.Mesh(hatGeo, overlayMat);
-            hatMesh.position.set(0, 4 * s, 0);
-            headPivot.add(hatMesh);
-
-            // Dezenter animierter Mund für Mikrofon-Sprachanimation
-            const mouthGeo = new THREE.PlaneGeometry(2 * s, 0.9 * s);
-            const mouthMat = new THREE.MeshBasicMaterial({ color: 0x261215 });
-            const mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
-            mouthMesh.position.set(0, 1.5 * s, 4.02 * s);
-            mouthMesh.scale.set(1, 0.01, 1);
-            headPivot.add(mouthMesh);
-            rig.mouth = mouthMesh;
-
-            // 3. Rechter Arm Pivot (-X Seite aus Sicht des Betrachters)
-            const armOffsetX = (4 + armW * 0.5) * s;
-            const rightArmPivot = new THREE.Group();
-            rightArmPivot.position.set(-armOffsetX, -2 * s, 0);
-            bodyPivot.add(rightArmPivot);
-            rig.rightArm = rightArmPivot;
-
-            const rightArmGeo = new THREE.BoxGeometry(armW * s, 12 * s, 4 * s);
-            applyMinecraftUVs(rightArmGeo, 40, 16, armW, 12, 4);
-            const rightArmMesh = new THREE.Mesh(rightArmGeo, baseMat);
-            rightArmMesh.position.set(0, -4 * s, 0);
-            rightArmPivot.add(rightArmMesh);
-
-            // Right Sleeve Overlay (40, 32)
-            const rightSleeveGeo = new THREE.BoxGeometry((armW + 0.45) * s, 12.45 * s, 4.45 * s);
-            applyMinecraftUVs(rightSleeveGeo, 40, 32, armW, 12, 4);
-            const rightSleeveMesh = new THREE.Mesh(rightSleeveGeo, overlayMat);
-            rightSleeveMesh.position.set(0, -4 * s, 0);
-            rightArmPivot.add(rightSleeveMesh);
-
-            // 4. Linker Arm Pivot (+X Seite aus Sicht des Betrachters)
-            const leftArmPivot = new THREE.Group();
-            leftArmPivot.position.set(armOffsetX, -2 * s, 0);
-            bodyPivot.add(leftArmPivot);
-            rig.leftArm = leftArmPivot;
-
-            const leftArmGeo = new THREE.BoxGeometry(armW * s, 12 * s, 4 * s);
-            applyMinecraftUVs(leftArmGeo, 32, 48, armW, 12, 4);
-            const leftArmMesh = new THREE.Mesh(leftArmGeo, baseMat);
-            leftArmMesh.position.set(0, -4 * s, 0);
-            leftArmPivot.add(leftArmMesh);
-
-            // Left Sleeve Overlay (48, 48)
-            const leftSleeveGeo = new THREE.BoxGeometry((armW + 0.45) * s, 12.45 * s, 4.45 * s);
-            applyMinecraftUVs(leftSleeveGeo, 48, 48, armW, 12, 4);
-            const leftSleeveMesh = new THREE.Mesh(leftSleeveGeo, overlayMat);
-            leftSleeveMesh.position.set(0, -4 * s, 0);
-            leftArmPivot.add(leftSleeveMesh);
-
-            // 5. Rechtes Bein Pivot + Right Pants Overlay (0, 32)
-            const rightLegPivot = new THREE.Group();
-            rightLegPivot.position.set(-2 * s, -12 * s, 0);
-            bodyPivot.add(rightLegPivot);
-            rig.rightLeg = rightLegPivot;
-
-            const rightLegGeo = new THREE.BoxGeometry(4 * s, 12 * s, 4 * s);
-            applyMinecraftUVs(rightLegGeo, 0, 16, 4, 12, 4);
-            const rightLegMesh = new THREE.Mesh(rightLegGeo, baseMat);
-            rightLegMesh.position.set(0, -6 * s, 0);
-            rightLegPivot.add(rightLegMesh);
-
-            const rightPantsGeo = new THREE.BoxGeometry(4.45 * s, 12.45 * s, 4.45 * s);
-            applyMinecraftUVs(rightPantsGeo, 0, 32, 4, 12, 4);
-            const rightPantsMesh = new THREE.Mesh(rightPantsGeo, overlayMat);
-            rightPantsMesh.position.set(0, -6 * s, 0);
-            rightLegPivot.add(rightPantsMesh);
-
-            // 6. Linkes Bein Pivot + Left Pants Overlay (0, 48)
-            const leftLegPivot = new THREE.Group();
-            leftLegPivot.position.set(2 * s, -12 * s, 0);
-            bodyPivot.add(leftLegPivot);
-            rig.leftLeg = leftLegPivot;
-
-            const leftLegGeo = new THREE.BoxGeometry(4 * s, 12 * s, 4 * s);
-            applyMinecraftUVs(leftLegGeo, 16, 48, 4, 12, 4);
-            const leftLegMesh = new THREE.Mesh(leftLegGeo, baseMat);
-            leftLegMesh.position.set(0, -6 * s, 0);
-            leftLegPivot.add(leftLegMesh);
-
-            const leftPantsGeo = new THREE.BoxGeometry(4.45 * s, 12.45 * s, 4.45 * s);
-            applyMinecraftUVs(leftPantsGeo, 0, 48, 4, 12, 4);
-            const leftPantsMesh = new THREE.Mesh(leftPantsGeo, overlayMat);
-            leftPantsMesh.position.set(0, -6 * s, 0);
-            leftLegPivot.add(leftPantsMesh);
-
-            rig.baseMat = baseMat;
-            rig.overlayMat = overlayMat;
-        }
-
-        function applySkinCanvas(canvas, label = 'Custom') {
-            appState.currentSkinCanvas = canvas;
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.magFilter = THREE.NearestFilter;
-            tex.minFilter = THREE.NearestFilter;
-            tex.needsUpdate = true;
-
-            if (rig.baseMat && rig.overlayMat) {
-                rig.baseMat.map = tex;
-                rig.baseMat.needsUpdate = true;
-                rig.overlayMat.map = tex;
-                rig.overlayMat.needsUpdate = true;
-            }
-            document.getElementById('active-skin-tag').textContent = label;
-        }
-
-        window.selectPresetSkin = function(type) {
-            const labels = { duck: 'Duck Hoodie', hoodie: 'Red Hoodie', steve: 'Steve' };
-            const canvas = createPresetSkinCanvas(type);
-            applySkinCanvas(canvas, labels[type] || type);
-
-            document.querySelectorAll('.skin-preset-card').forEach(el => {
-                el.classList.remove('ring-2', 'ring-blurple');
-            });
-            const activeEl = document.getElementById(`skin-btn-${type}`);
-            if (activeEl) activeEl.classList.add('ring-2', 'ring-blurple');
-        };
-
-        window.toggleArmModel = function() {
-            appState.isSlimModel = !appState.isSlimModel;
-            document.getElementById('arm-model-label').textContent =
-                appState.isSlimModel ? 'Arme: Slim (3px)' : 'Arme: Classic (4px)';
-            buildCharacterRig();
-            showToast(`Arm-Modell gewechselt auf ${appState.isSlimModel ? 'Slim (Alex 3px)' : 'Classic (Steve 4px)'}`);
-        };
-
-        /**
-         * Konvertiert alte 64x32 Skins automatisch ins 64x64 Format und wendet sie an
-         */
-        function processLoadedSkinImage(img, label) {
-            const c = document.createElement('canvas');
-            c.width = 64;
-            c.height = 64;
-            const ctx = c.getContext('2d');
-            ctx.imageSmoothingEnabled = false;
-
-            if (img.height === 32) {
-                // Legacy 64x32 Skin konvertieren (Bein & Arm spiegeln)
-                ctx.drawImage(img, 0, 0, 64, 32);
-                ctx.drawImage(img, 0, 16, 16, 16, 16, 48, 16, 16);
-                ctx.drawImage(img, 40, 16, 16, 16, 32, 48, 16, 16);
-            } else {
-                ctx.drawImage(img, 0, 0, 64, 64);
-            }
-
-            document.querySelectorAll('.skin-preset-card').forEach(el => {
-                el.classList.remove('ring-2', 'ring-blurple');
-            });
-            applySkinCanvas(c, label);
-            showToast(`Skin "${label}" erfolgreich geladen!`);
-        }
-
-        window.handleSkinFile = function(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => processLoadedSkinImage(img, file.name.replace(/\.png$/i, ''));
-                img.onerror = () => showToast('Ungültige PNG-Datei.', 3500);
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        };
-
-        /**
-         * Lädt einen Minecraft-Skin über den Usernamen (minotar.net mit mc-heads.net Fallback)
-         */
-        window.loadSkinByUsername = function() {
-            const input = document.getElementById('mc-username-input');
-            const username = input.value.trim();
-            if (!username) {
-                showToast('Bitte gib einen Minecraft-Usernamen ein.');
-                return;
-            }
-
-            showToast(`Suche Skin für "${username}"...`, 2500);
-
-            const tryLoad = (url, fallbackUrl) => {
-                const img = new Image();
-                img.crossOrigin = 'anonymous';
-                img.onload = () => processLoadedSkinImage(img, username);
-                img.onerror = () => {
-                    if (fallbackUrl) {
-                        tryLoad(fallbackUrl, null);
-                    } else {
-                        showToast(`Skin für "${username}" konnte nicht geladen werden.`, 4000);
-                    }
-                };
-                img.src = url;
-            };
-
-            tryLoad(
-                `https://minotar.net/skin/${encodeURIComponent(username)}`,
-                `https://mc-heads.net/skin/${encodeURIComponent(username)}`
-            );
-        };
-
-        // Drag & Drop Events für Skin-Upload
-        function setupSkinDragAndDrop() {
-            const dropzone = document.getElementById('skin-dropzone');
-            ['dragenter', 'dragover'].forEach(evtName => {
-                dropzone.addEventListener(evtName, (e) => {
-                    e.preventDefault();
-                    dropzone.classList.add('drop-active');
-                });
-            });
-            ['dragleave', 'drop'].forEach(evtName => {
-                dropzone.addEventListener(evtName, (e) => {
-                    e.preventDefault();
-                    dropzone.classList.remove('drop-active');
-                });
-            });
-            dropzone.addEventListener('drop', (e) => {
-                const file = e.dataTransfer.files[0];
-                if (file && file.type === 'image/png') {
-                    const reader = new FileReader();
-                    reader.onload = (ev) => {
-                        const img = new Image();
-                        img.onload = () => processLoadedSkinImage(img, file.name.replace(/\.png$/i, ''));
-                        img.src = ev.target.result;
-                    };
-                    reader.readAsDataURL(file);
-                } else {
-                    showToast('Bitte eine gültige 64x64 .png Datei ablegen.');
-                }
-            });
-        }
-
-        /**
-         * ============================================================================
-         * 3. THREE.JS SZENE & KAMERA INITIALISIERUNG
-         * ============================================================================
-         */
-        function initThreeScene() {
-            const container = document.getElementById('canvas-container');
-
-            scene = new THREE.Scene();
-
-            camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
-            updateCameraTransform();
-
-            // alpha: true für 100% transparenten OBS-Hintergrund
-            renderer = new THREE.WebGLRenderer({
-                antialias: true,
-                alpha: true,
-                premultipliedAlpha: false,
-                preserveDrawingBuffer: true
-            });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.setClearColor(0x000000, 0);
-            container.appendChild(renderer.domElement);
-
-            // Ausgewogene Studio-Beleuchtung
-            const ambient = new THREE.AmbientLight(0xffffff, 0.72);
-            scene.add(ambient);
-
-            const keyLight = new THREE.DirectionalLight(0xfff6ed, 0.75);
-            keyLight.position.set(2.5, 4.2, 3.5);
-            scene.add(keyLight);
-
-            const rimLight = new THREE.DirectionalLight(0x5865f2, 0.42);
-            rimLight.position.set(-3.0, 2.0, -2.5);
-            scene.add(rimLight);
-
-            // Standard-Skin (Enten-Hoodie) erstellen & Rig bauen
-            appState.currentSkinCanvas = createPresetSkinCanvas('duck');
-            buildCharacterRig();
-
-            setupCanvasPointerControls();
-            window.addEventListener('resize', () => {
-                camera.aspect = window.innerWidth / window.innerHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(window.innerWidth, window.innerHeight);
-            });
-        }
-
-        function updateCameraTransform() {
-            if (!camera) return;
-            const yawRad = THREE.MathUtils.degToRad(appState.camYawDeg);
-            const dist = appState.camDistance;
-            const targetY = appState.camHeight;
-
-            camera.position.x = Math.sin(yawRad) * Math.cos(appState.camPitchRad) * dist;
-            camera.position.y = targetY + Math.sin(appState.camPitchRad) * dist;
-            camera.position.z = Math.cos(yawRad) * Math.cos(appState.camPitchRad) * dist;
-            camera.lookAt(0, targetY, 0);
-        }
-
-        window.updateCameraFromUI = function() {
-            appState.camDistance = parseFloat(document.getElementById('slider-zoom').value);
-            appState.camHeight = parseFloat(document.getElementById('slider-height').value);
-            appState.camYawDeg = parseFloat(document.getElementById('slider-angle').value);
-            appState.lerpFactor = parseFloat(document.getElementById('slider-lerp').value);
-
-            document.getElementById('val-zoom').textContent = appState.camDistance.toFixed(2);
-            document.getElementById('val-height').textContent = appState.camHeight.toFixed(2);
-            document.getElementById('val-angle').textContent = `${Math.round(appState.camYawDeg)}°`;
-            document.getElementById('val-lerp').textContent = appState.lerpFactor.toFixed(2);
-
-            updateCameraTransform();
-        };
-
-        window.resetCamera = function() {
-            appState.camPitchRad = 0.04;
-            document.getElementById('slider-zoom').value = 2.6;
-            document.getElementById('slider-height').value = 0.12;
-            document.getElementById('slider-angle').value = 0;
-            updateCameraFromUI();
-        };
-
-        function setupCanvasPointerControls() {
-            const container = document.getElementById('canvas-container');
-
-            container.addEventListener('mousedown', (e) => {
-                appState.isDragging = true;
-                appState.dragStart = { x: e.clientX, y: e.clientY };
-            });
-
-            window.addEventListener('mouseup', () => {
-                appState.isDragging = false;
-            });
-
-            window.addEventListener('mousemove', (e) => {
-                appState.mouseNorm.x = (e.clientX / window.innerWidth) * 2 - 1;
-                appState.mouseNorm.y = (e.clientY / window.innerHeight) * 2 - 1;
-
-                if (appState.isDragging) {
-                    const dx = e.clientX - appState.dragStart.x;
-                    const dy = e.clientY - appState.dragStart.y;
-                    appState.camYawDeg = THREE.MathUtils.clamp(appState.camYawDeg - dx * 0.4, -180, 180);
-                    appState.camPitchRad = THREE.MathUtils.clamp(appState.camPitchRad + dy * 0.006, -0.8, 0.8);
-                    appState.dragStart = { x: e.clientX, y: e.clientY };
-
-                    document.getElementById('slider-angle').value = Math.round(appState.camYawDeg);
-                    document.getElementById('val-angle').textContent = `${Math.round(appState.camYawDeg)}°`;
-                    updateCameraTransform();
-                }
-            });
-
-            container.addEventListener('wheel', (e) => {
-                const nextZoom = THREE.MathUtils.clamp(appState.camDistance + e.deltaY * 0.0015, 1.4, 4.5);
-                document.getElementById('slider-zoom').value = nextZoom;
-                updateCameraFromUI();
-            }, { passive: true });
-        }
-
-        /**
-         * ============================================================================
-         * 4. MEDIAPIPE TASKS VISION (FACE LANDMARKER + POSE LANDMARKER)
-         * ============================================================================
-         */
-        async function initMediaPipeTasks() {
-            if (visionInitPromise) return visionInitPromise;
-
-            visionInitPromise = (async () => {
-                const vision = await FilesetResolver.forVisionTasks(
-                    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-                );
-
-                faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
-                    baseOptions: {
-                        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-                        delegate: 'GPU'
-                    },
-                    outputFaceBlendshapes: false,
-                    outputFacialTransformationMatrixes: true,
-                    runningMode: 'VIDEO',
-                    numFaces: 1
-                });
-
-                poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-                    baseOptions: {
-                        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-                        delegate: 'GPU'
-                    },
-                    runningMode: 'VIDEO',
-                    numPoses: 1
-                });
-            })();
-
-            return visionInitPromise;
-        }
-
-        window.toggleWebcam = async function() {
-            if (appState.webcamRunning) {
-                stopWebcam();
-            } else {
-                await startWebcam();
-            }
-        };
-
-        async function startWebcam() {
-            const btnLabel = document.getElementById('btn-webcam-label');
-            const btn = document.getElementById('btn-webcam');
-            const video = document.getElementById('webcam-video');
-
-            try {
-                btnLabel.textContent = 'Lade KI-Modelle...';
-                await initMediaPipeTasks();
-
-                btnLabel.textContent = 'Öffne Kamera...';
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: 640, height: 360, facingMode: 'user' },
-                    audio: false
-                });
-
-                video.srcObject = stream;
-                await video.play();
-
-                appState.webcamRunning = true;
-                document.getElementById('webcam-offline-overlay').classList.add('hidden');
-
-                btnLabel.textContent = 'Webcam Tracking stoppen';
-                btn.classList.remove('bg-blurple', 'hover:bg-blurple-hover');
-                btn.classList.add('bg-rose-600', 'hover:bg-rose-500');
-
-                document.getElementById('badge-cam-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-                document.getElementById('badge-cam-text').textContent = 'Cam: Aktiv';
-                document.getElementById('badge-track-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
-                document.getElementById('badge-track-text').textContent = 'MediaPipe Live';
-
-                showToast('Webcam-Tracking aktiv! Bewege Kopf & Arme.');
-            } catch (err) {
-                console.error('Webcam/MediaPipe Fehler:', err);
-                btnLabel.textContent = 'Webcam Tracking starten';
-                showToast('Kamera konnte nicht gestartet werden (Berechtigung prüfen).', 4500);
-            }
-        }
-
-        function stopWebcam() {
-            appState.webcamRunning = false;
-            const video = document.getElementById('webcam-video');
-            if (video.srcObject) {
-                video.srcObject.getTracks().forEach(t => t.stop());
-                video.srcObject = null;
-            }
-
-            const pCanvas = document.getElementById('preview-canvas');
-            pCanvas.getContext('2d').clearRect(0, 0, pCanvas.width, pCanvas.height);
-
-            document.getElementById('webcam-offline-overlay').classList.remove('hidden');
-            const btn = document.getElementById('btn-webcam');
-            document.getElementById('btn-webcam-label').textContent = 'Webcam Tracking starten';
-            btn.classList.remove('bg-rose-600', 'hover:bg-rose-500');
-            btn.classList.add('bg-blurple', 'hover:bg-blurple-hover');
-
-            document.getElementById('badge-cam-dot').className = 'w-2 h-2 rounded-full bg-zinc-500';
-            document.getElementById('badge-cam-text').textContent = 'Cam: Aus';
-            document.getElementById('badge-track-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
-            document.getElementById('badge-track-text').textContent = 'Maus-Preview';
-        }
-
-        /**
-         * Führt FaceLandmarker & PoseLandmarker auf dem aktuellen Video-Frame aus
-         */
-        function processVideoTracking() {
-            if (!appState.webcamRunning || !faceLandmarker || !poseLandmarker) return;
-
-            const video = document.getElementById('webcam-video');
-            if (video.readyState < 2 || video.currentTime === lastVideoTime) return;
-            lastVideoTime = video.currentTime;
-
-            const nowMs = performance.now();
-            const faceRes = faceLandmarker.detectForVideo(video, nowMs);
-            const poseRes = poseLandmarker.detectForVideo(video, nowMs);
-
-            // 1. Gesichts-Rotation (Yaw, Pitch, Roll) berechnen
-            if (faceRes.facialTransformationMatrixes && faceRes.facialTransformationMatrixes.length > 0) {
-                const m = faceRes.facialTransformationMatrixes[0].data;
-                // Euler-Winkel aus 4x4 Transformationsmatrix extrahieren
-                const pitch = Math.asin(-THREE.MathUtils.clamp(m[9], -1, 1));
-                const yaw = Math.atan2(m[8], m[10]);
-                const roll = Math.atan2(m[1], m[5]);
-
-                appState.targetPose.headYaw = THREE.MathUtils.clamp(-yaw * 1.15, -0.85, 0.85);
-                appState.targetPose.headPitch = THREE.MathUtils.clamp(-pitch * 1.15, -0.65, 0.65);
-                appState.targetPose.headRoll = THREE.MathUtils.clamp(roll * 1.1, -0.5, 0.5);
-            } else if (faceRes.faceLandmarks && faceRes.faceLandmarks.length > 0) {
-                const fl = faceRes.faceLandmarks[0];
-                const nose = fl[1];
-                const lCheek = fl[234];
-                const rCheek = fl[454];
-                const yaw = ((nose.x - (lCheek.x + rCheek.x) * 0.5) / (Math.abs(rCheek.x - lCheek.x) || 0.1)) * -2.2;
-                const pitch = ((nose.y - (fl[10].y + fl[152].y) * 0.5) / (Math.abs(fl[152].y - fl[10].y) || 0.1)) * 2.0;
-                appState.targetPose.headYaw = THREE.MathUtils.clamp(yaw, -0.85, 0.85);
-                appState.targetPose.headPitch = THREE.MathUtils.clamp(pitch, -0.65, 0.65);
-            }
-
-            // 2. Oberkörper- & Arm-Tracking (Schultern, Ellbogen, Handgelenke)
-            if (poseRes.landmarks && poseRes.landmarks.length > 0) {
-                const pl = poseRes.landmarks[0];
-                const lShoulder = pl[11];
-                const rShoulder = pl[12];
-                const lElbow = pl[13];
-                const rElbow = pl[14];
-                const lWrist = pl[15];
-                const rWrist = pl[16];
-
-                // Torso-Drehung über Schulter-Tiefe
-                if (lShoulder && rShoulder) {
-                    const zDiff = lShoulder.z - rShoulder.z;
-                    appState.targetPose.bodyYaw = THREE.MathUtils.clamp(-zDiff * 1.2, -0.45, 0.45);
-                }
-
-                // Linker Arm (im gespiegelten Webcam-Bild -> +X Arm des Avatars)
-                if (lShoulder && lElbow && lShoulder.visibility > 0.4) {
-                    const hand = (lWrist && lWrist.visibility > 0.4) ? lWrist : lElbow;
-                    const dx = hand.x - lShoulder.x;
-                    const dy = hand.y - lShoulder.y;
-                    const dz = hand.z - lShoulder.z;
-
-                    const raiseSide = Math.atan2(dx, dy);
-                    const raiseFront = THREE.MathUtils.clamp(dz * 2.5 - (dy < 0 ? 1.3 : 0), -2.7, 0.8);
-
-                    appState.targetPose.leftArmZ = THREE.MathUtils.clamp(raiseSide, 0.04, 2.8);
-                    appState.targetPose.leftArmX = raiseFront;
-                }
-
-                // Rechter Arm (-X Arm des Avatars)
-                if (rShoulder && rElbow && rShoulder.visibility > 0.4) {
-                    const hand = (rWrist && rWrist.visibility > 0.4) ? rWrist : rElbow;
-                    const dx = rShoulder.x - hand.x;
-                    const dy = hand.y - rShoulder.y;
-                    const dz = hand.z - rShoulder.z;
-
-                    const raiseSide = -Math.atan2(dx, dy);
-                    const raiseFront = THREE.MathUtils.clamp(dz * 2.5 - (dy < 0 ? 1.3 : 0), -2.7, 0.8);
-
-                    appState.targetPose.rightArmZ = THREE.MathUtils.clamp(raiseSide, -2.8, -0.04);
-                    appState.targetPose.rightArmX = raiseFront;
-                }
-            }
-
-            // 3. Webcam-Preview & Skeleton zeichnen
-            drawWebcamPreview(video, faceRes, poseRes);
-        }
-
-        function drawWebcamPreview(video, faceRes, poseRes) {
-            const canvas = document.getElementById('preview-canvas');
-            const ctx = canvas.getContext('2d');
-            canvas.width = 320;
-            canvas.height = 180;
-
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-            if (!document.getElementById('skeleton-toggle').checked) return;
-
-            // Abdunkeln für klaren Skeleton-Kontrast
-            ctx.fillStyle = 'rgba(15, 16, 20, 0.45)';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Gesichts-Punkte
-            if (faceRes.faceLandmarks && faceRes.faceLandmarks.length > 0) {
-                ctx.fillStyle = '#818cf8';
-                const fl = faceRes.faceLandmarks[0];
-                for (let i = 0; i < fl.length; i += 8) {
-                    ctx.beginPath();
-                    ctx.arc(fl[i].x * canvas.width, fl[i].y * canvas.height, 1.3, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            }
-
-            // Oberkörper- & Arm-Skeleton
-            if (poseRes.landmarks && poseRes.landmarks.length > 0) {
-                const pl = poseRes.landmarks[0];
-                const connections = [
-                    [11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24]
-                ];
-                ctx.strokeStyle = '#34d399';
-                ctx.lineWidth = 2;
-                connections.forEach(([a, b]) => {
-                    if (pl[a] && pl[b] && pl[a].visibility > 0.3 && pl[b].visibility > 0.3) {
-                        ctx.beginPath();
-                        ctx.moveTo(pl[a].x * canvas.width, pl[a].y * canvas.height);
-                        ctx.lineTo(pl[b].x * canvas.width, pl[b].y * canvas.height);
-                        ctx.stroke();
-                    }
-                });
-
-                ctx.fillStyle = '#ffffff';
-                [11, 12, 13, 14, 15, 16].forEach(idx => {
-                    if (pl[idx] && pl[idx].visibility > 0.3) {
-                        ctx.beginPath();
-                        ctx.arc(pl[idx].x * canvas.width, pl[idx].y * canvas.height, 3, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                });
-            }
-        }
-
-        /**
-         * ============================================================================
-         * 5. MIKROFON AUDIO REAKTION (WEB AUDIO API)
-         * ============================================================================
-         */
-        window.toggleMicrophone = async function() {
-            const btnLabel = document.getElementById('btn-mic-label');
-            const dot = document.getElementById('mic-dot');
-            const meterWrap = document.getElementById('mic-meter-wrap');
-
-            if (appState.micRunning) {
-                appState.micRunning = false;
-                if (micMediaStream) {
-                    micMediaStream.getTracks().forEach(t => t.stop());
-                    micMediaStream = null;
-                }
-                btnLabel.textContent = 'Mikrofon: Aus';
-                dot.className = 'w-2 h-2 rounded-full bg-zinc-500';
-                meterWrap.classList.add('hidden');
-                appState.audioLevel = 0;
-                return;
-            }
-
-            try {
-                micMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                const src = audioCtx.createMediaStreamSource(micMediaStream);
-                audioAnalyser = audioCtx.createAnalyser();
-                audioAnalyser.fftSize = 256;
-                src.connect(audioAnalyser);
-
-                appState.micRunning = true;
-                btnLabel.textContent = 'Mikrofon: An';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
-                meterWrap.classList.remove('hidden');
-                showToast('Mikrofon-Sprachanimation aktiviert!');
-            } catch (err) {
-                console.error('Mikrofon Fehler:', err);
-                showToast('Mikrofon-Zugriff wurde blockiert.', 3500);
-            }
-        };
-
-        function updateAudioAnimation() {
-            if (!appState.micRunning || !audioAnalyser) {
-                appState.audioLevel = THREE.MathUtils.lerp(appState.audioLevel, 0, 0.2);
-                return;
-            }
-            const bins = new Uint8Array(audioAnalyser.frequencyBinCount);
-            audioAnalyser.getByteFrequencyData(bins);
-            let sum = 0;
-            for (let i = 0; i < bins.length; i++) sum += bins[i];
-            const avg = sum / bins.length;
-            const level = THREE.MathUtils.clamp((avg - 10) / 45, 0, 1);
-
-            appState.audioLevel = THREE.MathUtils.lerp(appState.audioLevel, level, 0.35);
-
-            const pct = Math.round(appState.audioLevel * 100);
-            document.getElementById('mic-meter-bar').style.width = `${pct}%`;
-            document.getElementById('mic-db-label').textContent = `${pct}%`;
-        }
-
-        /**
-         * ============================================================================
-         * 6. OBS-MODUS & URL-PARAMETER (?obs=1)
-         * ============================================================================
-         */
-        window.setOBSMode = function(enable) {
-            appState.obsMode = enable;
-            const uiLayer = document.getElementById('ui-layer');
-            const backdrop = document.getElementById('studio-backdrop');
-            const grid = document.getElementById('studio-grid');
-            const hintPill = document.getElementById('obs-hint-pill');
-
-            if (enable) {
-                uiLayer.classList.add('hidden');
-                backdrop.style.opacity = '0';
-                grid.style.opacity = '0';
-                hintPill.classList.remove('hidden');
-                hintPill.classList.remove('opacity-0');
-                setTimeout(() => hintPill.classList.add('opacity-0'), 3000);
-            } else {
-                uiLayer.classList.remove('hidden');
-                backdrop.style.opacity = '1';
-                grid.style.opacity = '1';
-                hintPill.classList.add('hidden');
-            }
-        };
-
-        window.copyOBSLink = function() {
-            const url = new URL(window.location.href);
-            url.searchParams.set('obs', '1');
-            const tmp = document.createElement('input');
-            tmp.value = url.toString();
-            document.body.appendChild(tmp);
-            tmp.select();
-            document.execCommand('copy');
-            document.body.removeChild(tmp);
-            showToast('OBS-URL mit ?obs=1 in die Zwischenablage kopiert!');
-        };
-
-        // Hotkey 'H' oder Doppelklick zum Verlassen/Umschalten des OBS-Modus
-        window.addEventListener('keydown', (e) => {
-            if (e.target.tagName === 'INPUT') return;
-            if (e.key.toLowerCase() === 'h') {
-                setOBSMode(!appState.obsMode);
-            }
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    armTypeBtn.addEventListener('click', () => {
+      isSlimModel = !isSlimModel;
+      if (currentSkinCanvas) {
+        rebuildCharacterMeshes(createSkinTexture(currentSkinCanvas));
+      }
+    });
+
+    // --- MediaPipe Face & Pose Tracking + Mikrofon ---
+    let faceLandmarker = null;
+    let poseLandmarker = null;
+    let isTracking = false;
+    let lastVideoTime = -1;
+
+    // Audio / Mikrofon
+    let audioContext = null;
+    let analyser = null;
+    let micDataArray = null;
+    let smoothedVolume = 0;
+
+    // Zielwerte für sanfte Interpolation
+    const targetPose = {
+      headPitch: 0,
+      headYaw: 0,
+      headRoll: 0,
+      leftArmZ: 0.06,
+      leftArmX: 0,
+      rightArmZ: -0.06,
+      rightArmX: 0
+    };
+
+    const currentPose = { ...targetPose };
+
+    async function initMediaPipe() {
+      if (faceLandmarker && poseLandmarker) return;
+      trackStatus.textContent = 'Lade KI-Tracking-Modelle (MediaPipe)...';
+
+      const vision = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+      );
+
+      faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          delegate: 'GPU'
+        },
+        outputFaceBlendshapes: false,
+        outputFacialTransformationMatrixes: true,
+        runningMode: 'VIDEO',
+        numFaces: 1
+      });
+
+      poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+          delegate: 'GPU'
+        },
+        runningMode: 'VIDEO',
+        numPoses: 1
+      });
+    }
+
+    async function startTracking() {
+      if (isTracking) return;
+      startTrackBtn.disabled = true;
+      startTrackBtn.textContent = 'Starte Kamera...';
+
+      try {
+        await initMediaPipe();
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+          audio: true
         });
 
-        window.addEventListener('dblclick', () => {
-            if (appState.obsMode) {
-                setOBSMode(false);
-            }
-        });
+        videoEl.srcObject = stream;
+        await videoEl.play();
 
-        /**
-         * ============================================================================
-         * 7. HAUPT-ANIMATIONSLOOP (60 FPS LERP + IDLE ATMEN)
-         * ============================================================================
-         */
-        function animate() {
-            requestAnimationFrame(animate);
-
-            const now = performance.now();
-            appState.fpsCounter++;
-            if (now - appState.lastFpsUpdate >= 1000) {
-                document.getElementById('badge-fps').textContent = appState.fpsCounter;
-                appState.fpsCounter = 0;
-                appState.lastFpsUpdate = now;
-            }
-
-            // Tracking & Audio aktualisieren
-            processVideoTracking();
-            updateAudioAnimation();
-
-            // Falls Webcam aus ist: interaktive Maus-Vorschau verwenden
-            if (!appState.webcamRunning) {
-                appState.targetPose.headYaw = appState.mouseNorm.x * 0.55;
-                appState.targetPose.headPitch = appState.mouseNorm.y * 0.38;
-                appState.targetPose.headRoll = -appState.mouseNorm.x * 0.14;
-                appState.targetPose.bodyYaw = appState.mouseNorm.x * 0.18;
-                appState.targetPose.leftArmZ = 0.06 + Math.max(0, -appState.mouseNorm.y) * 0.45;
-                appState.targetPose.rightArmZ = -0.06 - Math.max(0, -appState.mouseNorm.y) * 0.45;
-                appState.targetPose.leftArmX = 0.04;
-                appState.targetPose.rightArmX = 0.04;
-            }
-
-            // Subtile Atem- & Sprech-Animation
-            const t = now * 0.0022;
-            const breath = Math.sin(t) * 0.025;
-            const speakNod = appState.audioLevel * Math.sin(now * 0.028) * 0.12;
-            const speakBob = appState.audioLevel * 0.025;
-
-            const lerp = appState.lerpFactor;
-
-            if (rig.head && rig.body && rig.leftArm && rig.rightArm) {
-                rig.head.rotation.y = THREE.MathUtils.lerp(rig.head.rotation.y, appState.targetPose.headYaw, lerp);
-                rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, appState.targetPose.headPitch + speakNod, lerp);
-                rig.head.rotation.z = THREE.MathUtils.lerp(rig.head.rotation.z, appState.targetPose.headRoll, lerp);
-
-                rig.body.rotation.y = THREE.MathUtils.lerp(rig.body.rotation.y, appState.targetPose.bodyYaw, lerp * 0.8);
-                rig.body.position.y = 0.12 + Math.sin(t) * 0.008 + speakBob;
-
-                rig.leftArm.rotation.z = THREE.MathUtils.lerp(rig.leftArm.rotation.z, appState.targetPose.leftArmZ + breath, lerp);
-                rig.leftArm.rotation.x = THREE.MathUtils.lerp(rig.leftArm.rotation.x, appState.targetPose.leftArmX, lerp);
-
-                rig.rightArm.rotation.z = THREE.MathUtils.lerp(rig.rightArm.rotation.z, appState.targetPose.rightArmZ - breath, lerp);
-                rig.rightArm.rotation.x = THREE.MathUtils.lerp(rig.rightArm.rotation.x, appState.targetPose.rightArmX, lerp);
-
-                // Mund-Overlay Skalierung bei Mikrofon-Pegel
-                if (rig.mouth) {
-                    const mouthScaleY = Math.max(0.01, appState.audioLevel * 1.15);
-                    rig.mouth.scale.y = THREE.MathUtils.lerp(rig.mouth.scale.y, mouthScaleY, 0.4);
-                }
-            }
-
-            renderer.render(scene, camera);
-        }
-
-        /**
-         * ============================================================================
-         * INITIALISIERUNG BEIM SEITENSTART
-         * ============================================================================
-         */
-        window.addEventListener('load', () => {
-            initThreeScene();
-            setupSkinDragAndDrop();
-
-            // Prüfen, ob ?obs=1 in der URL gesetzt ist
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('obs') === '1') {
-                setOBSMode(true);
-                startWebcam();
-            }
-
-            animate();
-        });
-    </script>
-</body>
-</html>
+        // Mikrofon-Pegel einrichten
+        if (stream.get
